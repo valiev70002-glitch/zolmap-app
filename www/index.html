@@ -142,6 +142,7 @@ $("btnLogout").onclick = async () => {
 // ---------- Карта и GPS ----------
 let map = null, marker = null, watchId = null, firstFix = true;
 let lastPos = null;
+let gotFix = false;
 
 // внутри Android-приложения используем плагин фонового GPS
 const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
@@ -158,10 +159,26 @@ function onPosition(lat, lng) {
   pushLocation(false);
 }
 
-function startGps() {
-  firstFix = true;
+// обычный GPS (как в браузере)
+function startWebGps() {
+  if (watchId !== null) return;
+  if (!navigator.geolocation) {
+    $("gpsText").textContent = "GPS не поддерживается";
+    return;
+  }
+  watchId = navigator.geolocation.watchPosition(
+    (pos) => { gotFix = true; onPosition(pos.coords.latitude, pos.coords.longitude); },
+    (err) => {
+      $("gpsText").textContent = "Ошибка GPS, код " + err.code + (err.message ? ": " + err.message : "");
+    },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }
+  );
+}
 
-  if (isNative) {
+// фоновый GPS через плагин (работает при погасшем экране)
+function startNativeGps() {
+  $("gpsText").textContent = "Запрашиваю доступ к GPS...";
+  try {
     bgPlugin = window.Capacitor.registerPlugin("BackgroundGeolocation");
     bgPlugin.addWatcher({
       backgroundTitle: "ZOL MAP",
@@ -179,20 +196,28 @@ function startGps() {
         $("gpsText").textContent = "Ошибка GPS: " + (error.message || error.code);
         return;
       }
+      gotFix = true;
       onPosition(location.latitude, location.longitude);
-    }).then((id) => { bgWatcherId = id; });
-    return;
+    }).then((id) => { bgWatcherId = id; })
+      .catch((e) => { $("gpsText").textContent = "Плагин GPS: " + (e.message || e); });
+  } catch (e) {
+    $("gpsText").textContent = "Плагин GPS не найден: " + e.message;
   }
 
-  if (!navigator.geolocation) {
-    $("gpsText").textContent = "GPS не поддерживается";
-    return;
-  }
-  watchId = navigator.geolocation.watchPosition(
-    (pos) => onPosition(pos.coords.latitude, pos.coords.longitude),
-    (err) => { $("gpsText").textContent = "Ошибка GPS, код " + err.code; },
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
-  );
+  // запасной вариант: если за 10 секунд плагин не дал координат, включаем обычный GPS
+  setTimeout(() => {
+    if (!gotFix && watchId === null && auth.currentUser) {
+      $("gpsText").textContent = "Плагин молчит, пробую обычный GPS...";
+      startWebGps();
+    }
+  }, 10000);
+}
+
+function startGps() {
+  firstFix = true;
+  gotFix = false;
+  if (isNative) startNativeGps();
+  else startWebGps();
 }
 
 function startMap() {
