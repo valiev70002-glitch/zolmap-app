@@ -1,0 +1,8 @@
+{
+  "appId": "com.zolmap.app",
+  "appName": "ZOL MAP",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
