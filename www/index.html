@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZOL MAP</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body { margin:0; height:100%; font-family:sans-serif; }
+  #auth { max-width:360px; margin:0 auto; padding:24px; }
+  #auth h2 { text-align:center; }
+  input { width:100%; box-sizing:border-box; padding:12px; margin:6px 0; font-size:16px; }
+  button { width:100%; padding:12px; margin:6px 0; font-size:16px; }
+  #msg { color:#c00; min-height:20px; text-align:center; }
+  #app { display:none; height:100%; position:relative; }
+  #map { height:100%; }
+  #bar { position:absolute; top:10px; left:10px; right:10px; z-index:1000;
+         background:#fff; padding:8px 12px; border-radius:8px;
+         display:flex; justify-content:space-between; align-items:center;
+         box-shadow:0 2px 6px rgba(0,0,0,.3); font-size:14px; }
+  #bar span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:8px; }
+  #bar div { display:flex; flex-shrink:0; }
+  #bar button { width:auto; margin:0 0 0 6px; padding:6px 12px; }
+  #gps { position:absolute; bottom:20px; left:10px; right:10px; z-index:1000;
+         background:#fff; padding:8px 12px; border-radius:8px; font-size:14px;
+         box-shadow:0 2px 6px rgba(0,0,0,.3);
+         display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  #gpsText { overflow:hidden; text-overflow:ellipsis; }
+  #btnShare { width:auto; margin:0; padding:8px 12px; flex-shrink:0; }
+  #btnShare.on { background:#2e7d32; color:#fff; }
+  #panel { display:none; position:absolute; inset:0; z-index:2000; background:#fff;
+           overflow:auto; padding:16px; box-sizing:border-box; }
+  #panel h3 { margin:20px 0 6px; }
+  .row { display:flex; justify-content:space-between; align-items:center;
+         padding:8px 0; border-bottom:1px solid #eee; gap:8px; }
+  .row span { overflow:hidden; text-overflow:ellipsis; }
+  .row div { display:flex; flex-shrink:0; }
+  .row button { width:auto; margin:0 0 0 6px; padding:6px 10px; font-size:14px; }
+  .empty { color:#888; padding:8px 0; }
+  #fmsg { min-height:20px; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<div id="auth">
+  <h2>ZOL MAP</h2>
+  <input id="email" type="email" placeholder="Почта">
+  <input id="password" type="password" placeholder="Пароль (минимум 6 символов)">
+  <button id="btnLogin">Войти</button>
+  <button id="btnRegister">Зарегистрироваться</button>
+  <div id="msg"></div>
+</div>
+
+<div id="app">
+  <div id="bar">
+    <span id="who"></span>
+    <div>
+      <button id="btnFriends">Друзья</button>
+      <button id="btnLogout">Выйти</button>
+    </div>
+  </div>
+  <div id="map"></div>
+  <div id="gps">
+    <span id="gpsText">Определяю местоположение...</span>
+    <button id="btnShare">Делиться: выкл</button>
+  </div>
+
+  <div id="panel">
+    <button id="btnClose">← Назад к карте</button>
+
+    <h3>Добавить друга</h3>
+    <input id="friendEmail" type="email" placeholder="Почта друга">
+    <button id="btnSend">Отправить запрос</button>
+    <div id="fmsg"></div>
+
+    <h3>Входящие запросы</h3>
+    <div id="requests"></div>
+
+    <h3>Мои друзья</h3>
+    <div id="friends"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+         signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getDatabase, ref, set, get, remove, onValue, onDisconnect }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDWoa32aUrnEaIzonU5wxIaPfEXQmW-8RY",
+  authDomain: "zolmap-4.firebaseapp.com",
+  databaseURL: "https://zolmap-4-default-rtdb.firebaseio.com",
+  projectId: "zolmap-4",
+  storageBucket: "zolmap-4.firebasestorage.app",
+  messagingSenderId: "651663659297",
+  appId: "1:651663659297:web:bc4c6231944bfdd34e6e60"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getDatabase(app);
+
+const $ = (id) => document.getElementById(id);
+const msg = $("msg");
+
+function errorText(code) {
+  const t = {
+    "auth/email-already-in-use": "Эта почта уже зарегистрирована",
+    "auth/invalid-email": "Неверный формат почты",
+    "auth/weak-password": "Пароль слишком короткий (минимум 6 символов)",
+    "auth/missing-password": "Введи пароль",
+    "auth/invalid-credential": "Неверная почта или пароль",
+    "auth/network-request-failed": "Нет интернета",
+    "auth/too-many-requests": "Слишком много попыток, подожди немного"
+  };
+  return t[code] || ("Ошибка: " + code);
+}
+
+$("btnRegister").onclick = async () => {
+  msg.textContent = "";
+  try {
+    await createUserWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+  } catch (e) { msg.textContent = errorText(e.code); }
+};
+
+$("btnLogin").onclick = async () => {
+  msg.textContent = "";
+  try {
+    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value);
+  } catch (e) { msg.textContent = errorText(e.code); }
+};
+
+// при выходе сначала выключаем передачу местоположения
+$("btnLogout").onclick = async () => {
+  try { if (sharing) await setSharing(false); } catch (e) {}
+  signOut(auth);
+};
+
+// ---------- Карта и GPS ----------
+let map = null, marker = null, watchId = null, firstFix = true;
+let lastPos = null;
+
+// внутри Android-приложения используем плагин фонового GPS
+const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
+                    window.Capacitor.isNativePlatform());
+let bgPlugin = null, bgWatcherId = null;
+
+function onPosition(lat, lng) {
+  const ll = [lat, lng];
+  lastPos = ll;
+  if (!marker) marker = L.marker(ll).addTo(map);
+  else marker.setLatLng(ll);
+  if (firstFix) { map.setView(ll, 16); firstFix = false; }
+  $("gpsText").textContent = "Ты здесь: " + ll[0].toFixed(5) + ", " + ll[1].toFixed(5);
+  pushLocation(false);
+}
+
+function startGps() {
+  firstFix = true;
+
+  if (isNative) {
+    bgPlugin = window.Capacitor.registerPlugin("BackgroundGeolocation");
+    bgPlugin.addWatcher({
+      backgroundTitle: "ZOL MAP",
+      backgroundMessage: "Определяю твоё местоположение для друзей",
+      requestPermissions: true,
+      stale: false,
+      distanceFilter: 5
+    }, (location, error) => {
+      if (error) {
+        if (error.code === "NOT_AUTHORIZED") {
+          if (window.confirm("Нужен доступ к местоположению. Открыть настройки?")) {
+            bgPlugin.openSettings();
+          }
+        }
+        $("gpsText").textContent = "Ошибка GPS: " + (error.message || error.code);
+        return;
+      }
+      onPosition(location.latitude, location.longitude);
+    }).then((id) => { bgWatcherId = id; });
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    $("gpsText").textContent = "GPS не поддерживается";
+    return;
+  }
+  watchId = navigator.geolocation.watchPosition(
+    (pos) => onPosition(pos.coords.latitude, pos.coords.longitude),
+    (err) => { $("gpsText").textContent = "Ошибка GPS, код " + err.code; },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+  );
+}
+
+function startMap() {
+  if (!map) {
+    map = L.map("map").setView([55.75, 37.62], 12);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "© OpenStreetMap"
+    }).addTo(map);
+  }
+  setTimeout(() => map.invalidateSize(), 100);
+  startGps();
+}
+
+function stopMap() {
+  if (bgWatcherId !== null && bgPlugin) {
+    bgPlugin.removeWatcher({ id: bgWatcherId });
+    bgWatcherId = null;
+  }
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  lastPos = null;
+}
+
+// ---------- Передача МОЕГО местоположения ----------
+let sharing = false, lastPush = 0;
+
+function updateShareBtn() {
+  const b = $("btnShare");
+  b.textContent = sharing ? "Делиться: ВКЛ" : "Делиться: выкл";
+  b.className = sharing ? "on" : "";
+}
+
+function pushLocation(force) {
+  if (!sharing || !me || !lastPos) return;
+  const now = Date.now();
+  if (!force && now - lastPush < 3000) return;   // не чаще раза в 3 секунды
+  lastPush = now;
+  set(ref(db, "locations/" + me.uid), { lat: lastPos[0], lng: lastPos[1], time: now })
+    .catch((e) => { $("gpsText").textContent = "Ошибка отправки: " + e.message; });
+}
+
+async function setSharing(on) {
+  if (!me) return;
+  const r = ref(db, "locations/" + me.uid);
+  try {
+    if (on) {
+      // если вкладку закроют или пропадёт связь, точка сама удалится
+      await onDisconnect(r).remove();
+      sharing = true;
+      updateShareBtn();
+      pushLocation(true);
+    } else {
+      sharing = false;
+      updateShareBtn();
+      await remove(r);
+    }
+  } catch (e) {
+    sharing = false;
+    updateShareBtn();
+    $("gpsText").textContent = "Ошибка: " + e.message;
+  }
+}
+
+$("btnShare").onclick = () => {
+  if (sharing) {
+    setSharing(false);
+  } else if (confirm("Твои друзья будут видеть твоё местоположение на карте. Включить? Выключить можно в любой момент.")) {
+    setSharing(true);
+  }
+};
+
+// ---------- Местоположение ДРУЗЕЙ ----------
+let locUnsubs = {};      // uid -> функция отписки
+let friendMarkers = {};  // uid -> маркер на карте
+
+function removeFriendMarker(uid) {
+  if (friendMarkers[uid]) { friendMarkers[uid].remove(); delete friendMarkers[uid]; }
+}
+
+function showFriend(uid, d) {
+  if (!d || !map || !friendsMap[uid]) { removeFriendMarker(uid); return; }
+  const ll = [d.lat, d.lng];
+  // подпись собираем через textContent, чтобы чужой текст не мог выполниться как код
+  const t = document.createElement("span");
+  t.textContent = (friendsMap[uid].email || "друг") + " · " +
+    new Date(d.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  let m = friendMarkers[uid];
+  if (!m) {
+    m = L.circleMarker(ll, { radius: 10, color: "#fff", weight: 2,
+                             fillColor: "#e53935", fillOpacity: 1 }).addTo(map);
+    m.bindTooltip(t, { permanent: true, direction: "top", offset: [0, -8] });
+    friendMarkers[uid] = m;
+  } else {
+    m.setLatLng(ll);
+    m.setTooltipContent(t);
+  }
+}
+
+function subscribeLoc(uid) {
+  locUnsubs[uid] = onValue(ref(db, "locations/" + uid),
+    (snap) => showFriend(uid, snap.val()),
+    () => {
+      // нет доступа (например, дружба ещё оформляется): пробуем позже
+      delete locUnsubs[uid];
+      removeFriendMarker(uid);
+      if (friendsMap[uid]) {
+        setTimeout(() => {
+          if (friendsMap[uid] && !locUnsubs[uid]) subscribeLoc(uid);
+        }, 4000);
+      }
+    });
+}
+
+function dropFriendLocation(uid) {
+  if (locUnsubs[uid]) { locUnsubs[uid](); delete locUnsubs[uid]; }
+  removeFriendMarker(uid);
+}
+
+function syncFriendLocations() {
+  Object.keys(locUnsubs).forEach((uid) => { if (!friendsMap[uid]) dropFriendLocation(uid); });
+  Object.keys(friendMarkers).forEach((uid) => { if (!friendsMap[uid]) removeFriendMarker(uid); });
+  Object.keys(friendsMap).forEach((uid) => { if (!locUnsubs[uid]) subscribeLoc(uid); });
+}
+
+// ---------- Друзья ----------
+let me = null;               // { uid, email }
+let requestsMap = {};        // входящие запросы: { uid: {email, time} }
+let friendsMap = {};         // друзья: { uid: {email} }
+let unsubReq = null, unsubFr = null;
+
+// ключ для поиска по почте (в ключах Firebase нельзя точки)
+const emailKey = (e) => e.trim().toLowerCase().replace(/\./g, ",");
+
+function fmsg(text, ok) {
+  const el = $("fmsg");
+  el.textContent = text || "";
+  el.style.color = ok ? "#080" : "#c00";
+}
+
+function makeRow(text, buttons) {
+  const d = document.createElement("div");
+  d.className = "row";
+  const s = document.createElement("span");
+  s.textContent = text;
+  d.appendChild(s);
+  const b = document.createElement("div");
+  buttons.forEach(([label, fn]) => {
+    const btn = document.createElement("button");
+    btn.textContent = label;
+    btn.onclick = fn;
+    b.appendChild(btn);
+  });
+  d.appendChild(b);
+  return d;
+}
+
+function renderRequests() {
+  const box = $("requests");
+  box.innerHTML = "";
+  const ids = Object.keys(requestsMap);
+  $("btnFriends").textContent = ids.length ? "Друзья (" + ids.length + ")" : "Друзья";
+  if (!ids.length) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = "Нет входящих запросов";
+    box.appendChild(e);
+    return;
+  }
+  ids.forEach((uid) => {
+    const email = requestsMap[uid].email || uid;
+    box.appendChild(makeRow(email, [
+      ["Принять", () => acceptRequest(uid, email)],
+      ["Отклонить", () => declineRequest(uid)]
+    ]));
+  });
+}
+
+function renderFriends() {
+  const box = $("friends");
+  box.innerHTML = "";
+  const ids = Object.keys(friendsMap);
+  if (!ids.length) {
+    const e = document.createElement("div");
+    e.className = "empty";
+    e.textContent = "Пока нет друзей";
+    box.appendChild(e);
+    return;
+  }
+  ids.forEach((uid) => {
+    const email = friendsMap[uid].email || uid;
+    box.appendChild(makeRow(email, [
+      ["Удалить", () => removeFriend(uid, email)]
+    ]));
+  });
+}
+
+async function acceptRequest(fromUid, fromEmail) {
+  fmsg("");
+  try {
+    await set(ref(db, "friends/" + me.uid + "/" + fromUid), { email: fromEmail });
+    await set(ref(db, "friends/" + fromUid + "/" + me.uid), { email: me.email });
+    await remove(ref(db, "friendRequests/" + me.uid + "/" + fromUid));
+    fmsg("Теперь вы друзья: " + fromEmail, true);
+  } catch (e) { fmsg("Ошибка: " + e.message); }
+}
+
+async function declineRequest(fromUid) {
+  fmsg("");
+  try {
+    await remove(ref(db, "friendRequests/" + me.uid + "/" + fromUid));
+  } catch (e) { fmsg("Ошибка: " + e.message); }
+}
+
+async function removeFriend(uid, email) {
+  if (!confirm("Удалить из друзей: " + email + "?")) return;
+  fmsg("");
+  try {
+    await remove(ref(db, "friends/" + me.uid + "/" + uid));
+    await remove(ref(db, "friends/" + uid + "/" + me.uid));
+  } catch (e) { fmsg("Ошибка: " + e.message); }
+}
+
+$("btnSend").onclick = async () => {
+  fmsg("");
+  const email = $("friendEmail").value.trim();
+  if (!email) return;
+  if (email.toLowerCase() === me.email.toLowerCase()) return fmsg("Это твоя почта");
+  try {
+    const snap = await get(ref(db, "emailIndex/" + emailKey(email)));
+    if (!snap.exists()) return fmsg("Пользователь с такой почтой не найден");
+    const uid = snap.val();
+    if (friendsMap[uid]) return fmsg("Вы уже друзья");
+    if (requestsMap[uid]) return fmsg("Этот человек уже отправил тебе запрос, прими его ниже");
+    await set(ref(db, "friendRequests/" + uid + "/" + me.uid), {
+      email: me.email, time: Date.now()
+    });
+    $("friendEmail").value = "";
+    fmsg("Запрос отправлен", true);
+  } catch (e) { fmsg("Ошибка: " + e.message); }
+};
+
+$("btnFriends").onclick = () => { $("panel").style.display = "block"; };
+$("btnClose").onclick = () => { $("panel").style.display = "none"; };
+
+function startFriends(user) {
+  me = { uid: user.uid, email: user.email };
+  sharing = false;
+  updateShareBtn();
+  // записываем себя в поиск по почте, чтобы друзья могли нас найти
+  set(ref(db, "emailIndex/" + emailKey(user.email)), user.uid)
+    .catch((e) => console.error("emailIndex:", e));
+
+  unsubReq = onValue(ref(db, "friendRequests/" + user.uid), (snap) => {
+    requestsMap = snap.val() || {};
+    renderRequests();
+  }, (e) => fmsg("Ошибка чтения запросов: " + e.message));
+
+  unsubFr = onValue(ref(db, "friends/" + user.uid), (snap) => {
+    friendsMap = snap.val() || {};
+    renderFriends();
+    syncFriendLocations();
+  }, (e) => fmsg("Ошибка чтения друзей: " + e.message));
+}
+
+function stopFriends() {
+  if (unsubReq) { unsubReq(); unsubReq = null; }
+  if (unsubFr) { unsubFr(); unsubFr = null; }
+  Object.keys(locUnsubs).forEach(dropFriendLocation);
+  Object.keys(friendMarkers).forEach(removeFriendMarker);
+  me = null; requestsMap = {}; friendsMap = {};
+  sharing = false;
+  updateShareBtn();
+  $("panel").style.display = "none";
+  fmsg("");
+}
+
+// ---------- Слежение за входом ----------
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    $("auth").style.display = "none";
+    $("app").style.display = "block";
+    $("who").textContent = user.email;
+    startMap();
+    startFriends(user);
+  } else {
+    stopMap();
+    stopFriends();
+    $("app").style.display = "none";
+    $("auth").style.display = "block";
+    $("password").value = "";
+  }
+});
+</script>
+</body>
+</html>
