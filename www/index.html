@@ -2,75 +2,164 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
 <title>ZOL MAP</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&display=swap" rel="stylesheet">
 <style>
-  html, body { margin:0; height:100%; font-family:sans-serif; }
-  #auth { max-width:360px; margin:0 auto; padding:24px; }
-  #auth h2 { text-align:center; }
-  input { width:100%; box-sizing:border-box; padding:12px; margin:6px 0; font-size:16px; }
-  button { width:100%; padding:12px; margin:6px 0; font-size:16px; }
-  #msg { color:#c00; min-height:20px; text-align:center; }
-  #app { display:none; height:100%; position:relative; }
-  #map { height:100%; }
-  #bar { position:absolute; top:10px; left:10px; right:10px; z-index:1000;
-         background:#fff; padding:8px 12px; border-radius:8px;
-         display:flex; justify-content:space-between; align-items:center;
-         box-shadow:0 2px 6px rgba(0,0,0,.3); font-size:14px; }
-  #bar span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:8px; }
-  #bar div { display:flex; flex-shrink:0; }
-  #bar button { width:auto; margin:0 0 0 6px; padding:6px 12px; }
-  #gps { position:absolute; bottom:20px; left:10px; right:10px; z-index:1000;
-         background:#fff; padding:8px 12px; border-radius:8px; font-size:14px;
-         box-shadow:0 2px 6px rgba(0,0,0,.3);
-         display:flex; justify-content:space-between; align-items:center; gap:8px; }
-  #gpsText { overflow:hidden; text-overflow:ellipsis; }
-  #btnShare { width:auto; margin:0; padding:8px 12px; flex-shrink:0; }
-  #btnShare.on { background:#2e7d32; color:#fff; }
-  #panel { display:none; position:absolute; inset:0; z-index:2000; background:#fff;
-           overflow:auto; padding:16px; box-sizing:border-box; }
-  #panel h3 { margin:20px 0 6px; }
-  .row { display:flex; justify-content:space-between; align-items:center;
-         padding:8px 0; border-bottom:1px solid #eee; gap:8px; }
-  .row span { overflow:hidden; text-overflow:ellipsis; }
-  .row div { display:flex; flex-shrink:0; }
-  .row button { width:auto; margin:0 0 0 6px; padding:6px 10px; font-size:14px; }
-  .empty { color:#888; padding:8px 0; }
-  #fmsg { min-height:20px; margin-top:4px; }
+:root{
+  --bk:#000; --bk2:#161616; --bk3:#262626; --line:#333;
+  --rd:#e53935; --rd2:#b71c1c; --yl:#ffc107; --tx:#fff; --mut:#9c9c9c;
+  --disp:"Unbounded","Arial Black",system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bk);color:var(--tx);font-family:var(--body);font-size:16px}
+button{font:inherit;font-weight:700;border:0;cursor:pointer;color:inherit;transition:transform .12s,background .15s}
+button:active{transform:scale(.96)}
+input{font:inherit;color:var(--tx);width:100%;padding:15px 16px;margin:6px 0;background:var(--bk2);
+  border:2px solid var(--line);border-radius:14px;outline:none;transition:border-color .15s}
+input::placeholder{color:#777}
+input:focus{border-color:var(--yl)}
+:focus-visible{outline:3px solid var(--yl);outline-offset:2px}
+
+/* ---------- вход ---------- */
+#auth{min-height:100%;background:
+  radial-gradient(120% 60% at 100% 0%,rgba(229,57,53,.45),transparent 60%),
+  radial-gradient(90% 50% at 0% 100%,rgba(255,193,7,.22),transparent 60%),var(--bk)}
+.wrap{max-width:400px;min-height:100dvh;margin:0 auto;padding:32px 22px;display:flex;flex-direction:column;justify-content:center}
+.logo{margin-bottom:34px}
+.logo svg{width:58px;height:58px;display:block;margin-bottom:14px}
+.logo h1{margin:0;font-family:var(--disp);font-weight:900;font-size:56px;line-height:.95;letter-spacing:-2px;color:var(--yl)}
+.logo h1 b{color:var(--rd);display:block}
+.logo p{margin:14px 0 0;color:var(--mut);font-size:15px}
+.stripe{height:10px;border-radius:5px;margin-bottom:18px;
+  background:repeating-linear-gradient(-45deg,var(--yl) 0 12px,var(--bk) 12px 24px)}
+.btn{width:100%;padding:16px;margin:6px 0;border-radius:14px;font-size:16px}
+.btn.red{background:var(--rd);color:#fff;box-shadow:0 6px 0 var(--rd2)}
+.btn.red:active{transform:translateY(4px);box-shadow:0 2px 0 var(--rd2)}
+.btn.ghost{background:transparent;border:2px solid var(--yl);color:var(--yl)}
+#msg{color:#ff7a75;min-height:22px;text-align:center;font-size:14px;margin-top:8px}
+
+/* ---------- приложение ---------- */
+#app{display:none;height:100%;position:relative;overflow:hidden}
+#map{height:100%;background:#0a0a0a}
+.leaflet-bottom{bottom:150px!important}
+.leaflet-control-attribution{background:rgba(0,0,0,.7)!important;color:#888!important;font-size:10px}
+.leaflet-control-attribution a{color:#aaa!important}
+
+#bar{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:1000;
+  background:var(--bk);border:2px solid var(--line);border-radius:22px;padding:8px 8px 8px 10px;
+  display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.ava{flex-shrink:0;width:38px;height:38px;border-radius:50%;background:var(--yl);color:#000;
+  display:flex;align-items:center;justify-content:center;font-family:var(--disp);font-weight:900;font-size:16px}
+#who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600}
+.ib{position:relative;flex-shrink:0;width:42px;height:42px;border-radius:14px;background:var(--bk3);
+  display:flex;align-items:center;justify-content:center}
+.ib svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ib.hot{background:var(--rd)}
+#badge{display:none;position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 5px;
+  border-radius:10px;background:var(--yl);color:#000;font-size:12px;font-weight:800;
+  align-items:center;justify-content:center;border:2px solid var(--bk)}
+
+#btnLocate{position:absolute;right:14px;bottom:calc(168px + env(safe-area-inset-bottom));z-index:1000;
+  width:52px;height:52px;border-radius:50%;background:var(--yl);box-shadow:0 6px 18px rgba(0,0,0,.6)}
+#btnLocate svg{width:26px;height:26px;stroke:#000;fill:none;stroke-width:2.4;stroke-linecap:round}
+
+#gps{position:absolute;left:0;right:0;bottom:0;z-index:1000;background:var(--bk);
+  border-radius:28px 28px 0 0;border-top:2px solid var(--line);
+  padding:16px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.6)}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:-4px auto 12px}
+.gline{display:flex;align-items:center;gap:10px;margin-bottom:12px;color:var(--mut);font-size:14px}
+.dot{flex-shrink:0;width:12px;height:12px;border-radius:50%;background:var(--yl);animation:pulse 1.6s infinite}
+#gpsText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#btnShare{width:100%;padding:18px;border-radius:18px;font-family:var(--disp);font-size:15px;font-weight:700;
+  background:var(--bk3);color:#fff;border:2px solid var(--yl)}
+#btnShare.on{background:var(--rd);border-color:var(--rd);box-shadow:0 0 0 0 rgba(229,57,53,.7);animation:ring 1.8s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@keyframes ring{70%{box-shadow:0 0 0 14px rgba(229,57,53,0)}100%{box-shadow:0 0 0 0 rgba(229,57,53,0)}}
+
+/* маркеры */
+.me{position:relative;width:26px;height:26px}
+.me i{position:absolute;inset:0;border-radius:50%;background:rgba(255,193,7,.35);animation:me 2s infinite}
+.me b{position:absolute;inset:5px;border-radius:50%;background:var(--yl);border:3px solid #000}
+@keyframes me{0%{transform:scale(.6);opacity:1}100%{transform:scale(2.2);opacity:0}}
+.fr{width:36px;height:36px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);background:var(--rd);
+  border:3px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 10px rgba(0,0,0,.6)}
+.fr span{transform:rotate(45deg);font-family:var(--disp);font-weight:900;font-size:14px;color:#fff}
+.ztip{background:#000;color:var(--yl);border:2px solid var(--yl);border-radius:10px;font-weight:700;font-size:12px;padding:3px 8px;box-shadow:none}
+.ztip:before{display:none}
+
+/* друзья */
+#panel{display:none;position:absolute;inset:0;z-index:2000;background:var(--bk);overflow:auto;
+  padding:calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.top h2{margin:0;font-family:var(--disp);font-weight:900;font-size:24px;color:var(--yl)}
+#panel h3{margin:28px 0 10px;font-size:17px;padding-left:12px;border-left:5px solid var(--rd)}
+.row{display:flex;align-items:center;gap:12px;padding:10px;margin-bottom:8px;background:var(--bk2);
+  border:2px solid var(--line);border-radius:16px}
+.row .ava{width:40px;height:40px}
+.row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:600}
+.row div{display:flex;flex-shrink:0;gap:6px}
+.row button{padding:9px 12px;border-radius:12px;font-size:13px;background:var(--yl);color:#000}
+.row button:last-child:not(:first-child),.row button:only-child{background:transparent;color:#ff7a75;border:2px solid var(--rd)}
+.empty{color:var(--mut);padding:10px 2px;font-size:14px}
+#fmsg{min-height:22px;margin-top:6px;font-size:14px}
 </style>
 </head>
 <body>
 
-<div id="auth">
-  <h2>ZOL MAP</h2>
-  <input id="email" type="email" placeholder="Почта">
-  <input id="password" type="password" placeholder="Пароль (минимум 6 символов)">
-  <button id="btnLogin">Войти</button>
-  <button id="btnRegister">Зарегистрироваться</button>
+<div id="auth"><div class="wrap">
+  <div class="logo">
+    <svg viewBox="0 0 64 64"><path d="M32 3C19 3 9 13 9 26c0 17 23 35 23 35s23-18 23-35C55 13 45 3 32 3z" fill="#e53935"/><circle cx="32" cy="26" r="10" fill="#ffc107"/></svg>
+    <h1>ZOL<b>MAP</b></h1>
+    <p>Друзья всегда на карте</p>
+  </div>
+  <div class="stripe"></div>
+  <input id="email" type="email" placeholder="Почта" autocomplete="email">
+  <input id="password" type="password" placeholder="Пароль, минимум 6 символов" autocomplete="current-password">
+  <button class="btn red" id="btnLogin">Войти</button>
+  <button class="btn ghost" id="btnRegister">Создать аккаунт</button>
   <div id="msg"></div>
-</div>
+</div></div>
 
 <div id="app">
-  <div id="bar">
-    <span id="who"></span>
-    <div>
-      <button id="btnFriends">Друзья</button>
-      <button id="btnLogout">Выйти</button>
-    </div>
-  </div>
   <div id="map"></div>
+
+  <div id="bar">
+    <div class="ava" id="ava"></div>
+    <span id="who"></span>
+    <button class="ib hot" id="btnFriends" aria-label="Друзья">
+      <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/></svg>
+      <span id="badge"></span>
+    </button>
+    <button class="ib" id="btnLogout" aria-label="Выйти">
+      <svg viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg>
+    </button>
+  </div>
+
+  <button id="btnLocate" aria-label="Где я">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+  </button>
+
   <div id="gps">
-    <span id="gpsText">Определяю местоположение...</span>
+    <div class="grab"></div>
+    <div class="gline"><i class="dot"></i><span id="gpsText">Определяю местоположение...</span></div>
     <button id="btnShare">Делиться: выкл</button>
   </div>
 
   <div id="panel">
-    <button id="btnClose">← Назад к карте</button>
+    <div class="top">
+      <button class="ib" id="btnClose" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Друзья</h2>
+    </div>
 
     <h3>Добавить друга</h3>
     <input id="friendEmail" type="email" placeholder="Почта друга">
-    <button id="btnSend">Отправить запрос</button>
+    <button class="btn red" id="btnSend">Отправить запрос</button>
     <div id="fmsg"></div>
 
     <h3>Входящие запросы</h3>
@@ -105,6 +194,7 @@ const db = getDatabase(app);
 
 const $ = (id) => document.getElementById(id);
 const msg = $("msg");
+const letter = (e) => ((e || "?").trim()[0] || "?").toUpperCase();
 
 function errorText(code) {
   const t = {
@@ -142,111 +232,56 @@ $("btnLogout").onclick = async () => {
 // ---------- Карта и GPS ----------
 let map = null, marker = null, watchId = null, firstFix = true;
 let lastPos = null;
-let gotFix = false;
 
-// внутри Android-приложения используем плагин фонового GPS
-const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform &&
-                    window.Capacitor.isNativePlatform());
-let bgPlugin = null, bgWatcherId = null;
+const meIcon = L.divIcon({ className: "", html: '<div class="me"><i></i><b></b></div>',
+                           iconSize: [26, 26], iconAnchor: [13, 13] });
 
-function onPosition(lat, lng) {
-  const ll = [lat, lng];
-  lastPos = ll;
-  if (!marker) marker = L.marker(ll).addTo(map);
-  else marker.setLatLng(ll);
-  if (firstFix) { map.setView(ll, 16); firstFix = false; }
-  $("gpsText").textContent = "Ты здесь: " + ll[0].toFixed(5) + ", " + ll[1].toFixed(5);
-  pushLocation(false);
-}
+function startMap() {
+  if (!map) {
+    map = L.map("map", { zoomControl: false }).setView([55.75, 37.62], 12);
+    // тёмная карта. Хочешь светлую: замени dark_all на light_all
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19,
+      subdomains: "abcd",
+      attribution: "© OpenStreetMap © CARTO"
+    }).addTo(map);
+  }
+  setTimeout(() => map.invalidateSize(), 100);
 
-// обычный GPS (как в браузере)
-function startWebGps() {
-  if (watchId !== null) return;
   if (!navigator.geolocation) {
     $("gpsText").textContent = "GPS не поддерживается";
     return;
   }
+  firstFix = true;
   watchId = navigator.geolocation.watchPosition(
-    (pos) => { gotFix = true; onPosition(pos.coords.latitude, pos.coords.longitude); },
-    (err) => {
-      $("gpsText").textContent = "Ошибка GPS, код " + err.code + (err.message ? ": " + err.message : "");
+    (pos) => {
+      const ll = [pos.coords.latitude, pos.coords.longitude];
+      lastPos = ll;
+      if (!marker) marker = L.marker(ll, { icon: meIcon, zIndexOffset: 1000 }).addTo(map);
+      else marker.setLatLng(ll);
+      if (firstFix) { map.setView(ll, 16); firstFix = false; }
+      $("gpsText").textContent = "Ты здесь: " + ll[0].toFixed(5) + ", " + ll[1].toFixed(5);
+      pushLocation(false);
     },
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 }
+    (err) => { $("gpsText").textContent = "Ошибка GPS, код " + err.code; },
+    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
   );
 }
 
-// фоновый GPS через плагин (работает при погасшем экране)
-function startNativeGps() {
-  $("gpsText").textContent = "Запрашиваю доступ к GPS...";
-  try {
-    bgPlugin = window.Capacitor.registerPlugin("BackgroundGeolocation");
-    bgPlugin.addWatcher({
-      backgroundTitle: "ZOL MAP",
-      backgroundMessage: "Определяю твоё местоположение для друзей",
-      requestPermissions: true,
-      stale: false,
-      distanceFilter: 5
-    }, (location, error) => {
-      if (error) {
-        if (error.code === "NOT_AUTHORIZED") {
-          if (window.confirm("Нужен доступ к местоположению. Открыть настройки?")) {
-            bgPlugin.openSettings();
-          }
-        }
-        $("gpsText").textContent = "Ошибка GPS: " + (error.message || error.code);
-        return;
-      }
-      gotFix = true;
-      onPosition(location.latitude, location.longitude);
-    }).then((id) => { bgWatcherId = id; })
-      .catch((e) => { $("gpsText").textContent = "Плагин GPS: " + (e.message || e); });
-  } catch (e) {
-    $("gpsText").textContent = "Плагин GPS не найден: " + e.message;
-  }
-
-  // запасной вариант: если за 10 секунд плагин не дал координат, включаем обычный GPS
-  setTimeout(() => {
-    if (!gotFix && watchId === null && auth.currentUser) {
-      $("gpsText").textContent = "Плагин молчит, пробую обычный GPS...";
-      startWebGps();
-    }
-  }, 10000);
-}
-
-function startGps() {
-  firstFix = true;
-  gotFix = false;
-  if (isNative) startNativeGps();
-  else startWebGps();
-}
-
-function startMap() {
-  if (!map) {
-    map = L.map("map").setView([55.75, 37.62], 12);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "© OpenStreetMap"
-    }).addTo(map);
-  }
-  setTimeout(() => map.invalidateSize(), 100);
-  startGps();
-}
-
 function stopMap() {
-  if (bgWatcherId !== null && bgPlugin) {
-    bgPlugin.removeWatcher({ id: bgWatcherId });
-    bgWatcherId = null;
-  }
   if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
   lastPos = null;
+  if (marker) { marker.remove(); marker = null; }
 }
+
+$("btnLocate").onclick = () => { if (map && lastPos) map.setView(lastPos, 16); };
 
 // ---------- Передача МОЕГО местоположения ----------
 let sharing = false, lastPush = 0;
 
 function updateShareBtn() {
   const b = $("btnShare");
-  b.textContent = sharing ? "Делиться: ВКЛ" : "Делиться: выкл";
+  b.textContent = sharing ? "Делюсь: ВКЛ" : "Делиться: выкл";
   b.className = sharing ? "on" : "";
 }
 
@@ -297,18 +332,26 @@ function removeFriendMarker(uid) {
   if (friendMarkers[uid]) { friendMarkers[uid].remove(); delete friendMarkers[uid]; }
 }
 
+function friendIcon(email) {
+  // буква через textContent, чтобы чужой текст не мог выполниться как код
+  const box = document.createElement("div");
+  box.className = "fr";
+  const s = document.createElement("span");
+  s.textContent = letter(email);
+  box.appendChild(s);
+  return L.divIcon({ className: "", html: box, iconSize: [36, 36], iconAnchor: [4, 36] });
+}
+
 function showFriend(uid, d) {
   if (!d || !map || !friendsMap[uid]) { removeFriendMarker(uid); return; }
   const ll = [d.lat, d.lng];
-  // подпись собираем через textContent, чтобы чужой текст не мог выполниться как код
   const t = document.createElement("span");
-  t.textContent = (friendsMap[uid].email || "друг") + " · " +
+  t.textContent = (friendsMap[uid].email || "друг") + " " +
     new Date(d.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   let m = friendMarkers[uid];
   if (!m) {
-    m = L.circleMarker(ll, { radius: 10, color: "#fff", weight: 2,
-                             fillColor: "#e53935", fillOpacity: 1 }).addTo(map);
-    m.bindTooltip(t, { permanent: true, direction: "top", offset: [0, -8] });
+    m = L.marker(ll, { icon: friendIcon(friendsMap[uid].email) }).addTo(map);
+    m.bindTooltip(t, { permanent: true, direction: "top", offset: [14, -36], className: "ztip" });
     friendMarkers[uid] = m;
   } else {
     m.setLatLng(ll);
@@ -354,12 +397,16 @@ const emailKey = (e) => e.trim().toLowerCase().replace(/\./g, ",");
 function fmsg(text, ok) {
   const el = $("fmsg");
   el.textContent = text || "";
-  el.style.color = ok ? "#080" : "#c00";
+  el.style.color = ok ? "#ffc107" : "#ff7a75";
 }
 
 function makeRow(text, buttons) {
   const d = document.createElement("div");
   d.className = "row";
+  const a = document.createElement("div");
+  a.className = "ava";
+  a.textContent = letter(text);
+  d.appendChild(a);
   const s = document.createElement("span");
   s.textContent = text;
   d.appendChild(s);
@@ -378,11 +425,13 @@ function renderRequests() {
   const box = $("requests");
   box.innerHTML = "";
   const ids = Object.keys(requestsMap);
-  $("btnFriends").textContent = ids.length ? "Друзья (" + ids.length + ")" : "Друзья";
+  const badge = $("badge");
+  badge.textContent = ids.length;
+  badge.style.display = ids.length ? "flex" : "none";
   if (!ids.length) {
     const e = document.createElement("div");
     e.className = "empty";
-    e.textContent = "Нет входящих запросов";
+    e.textContent = "Новых запросов нет";
     box.appendChild(e);
     return;
   }
@@ -402,7 +451,7 @@ function renderFriends() {
   if (!ids.length) {
     const e = document.createElement("div");
     e.className = "empty";
-    e.textContent = "Пока нет друзей";
+    e.textContent = "Друзей пока нет. Отправь запрос по почте.";
     box.appendChild(e);
     return;
   }
@@ -500,6 +549,7 @@ onAuthStateChanged(auth, (user) => {
     $("auth").style.display = "none";
     $("app").style.display = "block";
     $("who").textContent = user.email;
+    $("ava").textContent = letter(user.email);
     startMap();
     startFriends(user);
   } else {
